@@ -1,0 +1,96 @@
+name: "AI Evaluation Platform quality gate"
+description: "Evaluate your LLM outputs on the AI Evaluation Platform and fail the build when quality drops"
+branding:
+  icon: "check-circle"
+  color: "orange"
+
+inputs:
+  api-key:
+    description: "API key (store it as a secret)"
+    required: true
+  api-url:
+    description: "API base URL"
+    required: false
+    default: "https://api.ai-evaluation-platform.com"
+  project:
+    description: "Project id (its metrics and thresholds apply)"
+    required: false
+  dataset:
+    description: "Dataset id to evaluate (use with outputs)"
+    required: false
+  dataset-version:
+    description: "Dataset version (default: latest)"
+    required: false
+  outputs:
+    description: "Path to your app's outputs for the dataset rows (JSON {case_id: output}, JSONL or CSV)"
+    required: false
+  file:
+    description: "Path to cases (.json/.jsonl/.csv/.xlsx) instead of a dataset"
+    required: false
+  metrics:
+    description: "Comma-separated metric keys (default: the project's metrics)"
+    required: false
+  fail-under:
+    description: "Gates, comma-separated, e.g. pass_rate=0.9,overall=0.75"
+    required: false
+    default: "pass_rate=0.9"
+  metric-thresholds:
+    description: "Per-metric gates, comma-separated, e.g. factual_accuracy=0.8,hallucination=0.85"
+    required: false
+  run-name:
+    description: "Run name shown in the app"
+    required: false
+    default: "${{ github.repository }}@${{ github.ref_name }}"
+  sdk-version:
+    description: "pip requirement for the SDK (pinned to this action's release by default)"
+    required: false
+    default: "ai-eval-platform==1.0.0"
+  python-version:
+    description: "Python used to run the CLI. Set it to '' to use the runner's Python instead"
+    required: false
+    default: "3.12"
+
+outputs:
+  report:
+    description: "Path to the JSON gate report"
+    value: ${{ steps.gate.outputs.report }}
+
+runs:
+  using: "composite"
+  steps:
+    - if: inputs.python-version != ''
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - shell: bash
+      env:
+        SDK_REQUIREMENT: ${{ inputs.sdk-version }}
+      run: python -m pip install --quiet --disable-pip-version-check "$SDK_REQUIREMENT"
+    # Inputs reach the script only as environment variables, never pasted into it, so a branch
+    # name or input value can't inject shell commands.
+    - id: gate
+      shell: bash
+      env:
+        AI_EVAL_API_KEY: ${{ inputs.api-key }}
+        AI_EVAL_API_URL: ${{ inputs.api-url }}
+        IN_PROJECT: ${{ inputs.project }}
+        IN_DATASET: ${{ inputs.dataset }}
+        IN_DATASET_VERSION: ${{ inputs.dataset-version }}
+        IN_OUTPUTS: ${{ inputs.outputs }}
+        IN_FILE: ${{ inputs.file }}
+        IN_METRICS: ${{ inputs.metrics }}
+        IN_FAIL_UNDER: ${{ inputs.fail-under }}
+        IN_METRIC_THRESHOLDS: ${{ inputs.metric-thresholds }}
+        IN_RUN_NAME: ${{ inputs.run-name }}
+      run: |
+        args=(run --run-name "$IN_RUN_NAME" --version-label "${GITHUB_SHA::7}" --report-json ai-eval-report.json)
+        [ -n "$IN_PROJECT" ] && args+=(--project "$IN_PROJECT")
+        [ -n "$IN_DATASET" ] && args+=(--dataset "$IN_DATASET")
+        [ -n "$IN_DATASET_VERSION" ] && args+=(--dataset-version "$IN_DATASET_VERSION")
+        [ -n "$IN_OUTPUTS" ] && args+=(--outputs "$IN_OUTPUTS")
+        [ -n "$IN_FILE" ] && args+=(--file "$IN_FILE")
+        [ -n "$IN_METRICS" ] && args+=(--metrics "$IN_METRICS")
+        [ -n "$IN_FAIL_UNDER" ] && args+=(--fail-under "$IN_FAIL_UNDER")
+        [ -n "$IN_METRIC_THRESHOLDS" ] && args+=(--metric "$IN_METRIC_THRESHOLDS")
+        echo "report=ai-eval-report.json" >> "$GITHUB_OUTPUT"
+        ai-eval "${args[@]}"
