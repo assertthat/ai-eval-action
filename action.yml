@@ -44,7 +44,7 @@ inputs:
   sdk-version:
     description: "pip requirement for the SDK (pinned to this action's release by default)"
     required: false
-    default: "ai-eval-platform==1.0.0"
+    default: "ai-eval-platform==1.0.1"
   python-version:
     description: "Python used to run the CLI. Set it to '' to use the runner's Python instead"
     required: false

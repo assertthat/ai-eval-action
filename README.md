@@ -74,4 +74,4 @@ The step fails when the gate fails. To upload the report anyway, add `if: always
 - [Docs: CI quality gate](https://ai-evaluation-platform.com/docs#ci)
 - [Python SDK and CLI on PyPI](https://pypi.org/project/ai-eval-platform/)
 - [Subscribe on AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-qejr2yng5xgc6)
-- Support: hello@ai-evaluation-platform.com
+- Support: ai-evaluation-platform@assertthat.com
